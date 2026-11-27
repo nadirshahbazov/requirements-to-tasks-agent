@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requirements-to-Tasks Agent</title>
+  <link rel="stylesheet" href="/static/base.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <strong>Requirements-to-Tasks Agent</strong>
+    <div class="row"><span id="active-mode" class="mode">Offline rules</span><a href="/docs">API docs</a></div>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <h1>Requirements to tasks</h1>
+    <p class="lede">Build a source-linked implementation plan, resolve ambiguities, and see what changes between revisions.</p>
+  </div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <p id="progress" role="status" aria-live="polite"></p>
+  <section id="import-panel" class="card stack" aria-labelledby="import-title">
+    <div class="toolbar">
+      <h2 id="import-title">Import requirements</h2>
+      <button class="secondary" id="try-example" type="button">Try example</button>
+    </div>
+    <form id="import" class="stack">
+      <div class="grid">
+        <div><label for="title">Project title</label><input id="title" maxlength="250" placeholder="Requirements document"></div>
+        <div><label for="mode">Planning mode</label><select id="mode">
+          <option value="demo">Offline rules</option>
+          <option value="openai_compatible">Live AI</option>
+        </select></div>
+      </div>
+      <p id="mode-note" class="hint"></p>
+      <div><label for="paste">Paste requirements</label>
+        <textarea id="paste" maxlength="60000" placeholder="REQ-01: An editor can archive a saved draft."></textarea></div>
+      <div><label for="upload">Or upload a UTF-8 text or Markdown file</label>
+        <input type="file" id="upload" accept=".md,.txt">
+        <p class="hint">Up to 256 KiB, 60,000 characters, 2,000 lines and 100 requirements.</p></div>
+      <div class="actions"><button type="submit">Create plan</button></div>
+    </form>
+  </section>
+  <section id="workspace" aria-labelledby="workspace-title" hidden>
+    <div class="card stack workspace-heading">
+      <div class="toolbar">
+        <div><h2 id="workspace-title">Workspace</h2><p id="workspace-state" class="muted"></p></div>
+        <div class="actions"><button class="secondary" id="new" type="button">Open new document</button>
+          <button class="danger" id="delete" type="button">Delete workspace</button></div>
+      </div>
+      <div id="exports" class="row" aria-label="Download current plan"></div>
+      <p id="structure-note" class="hint">A ready plan has no recorded blockers and passes structural checks. Business interpretation still requires review.</p>
+    </div>
+    <div id="run-actions" class="card stack" hidden>
+      <p>Choose a mode to retry planning this source.</p>
+      <div class="row">
+        <button id="retry" type="button">Retry plan</button>
+        <button id="retry-offline" class="secondary" type="button">Run Offline rules</button>
+      </div>
+    </div>
+    <div class="work-grid">
+      <section class="card source-panel" aria-labelledby="source-title">
+        <div class="toolbar"><h2 id="source-title">Source</h2><label class="inline-label" for="source-version">Revision</label>
+          <select id="source-version" aria-label="Source revision"></select></div>
+        <p id="source-filename" class="muted"></p>
+        <p class="hint">Select source text to mark a requirement, or open a line reference from the plan.</p>
+        <div id="source-lines" tabindex="0" aria-label="Numbered source text"></div>
+        <button id="mark" type="button" class="secondary">Mark selection as requirement</button>
+        <details class="revision" id="revision-panel">
+          <summary>Import a new revision</summary>
+          <form id="revision" class="stack">
+            <div><label for="revision-paste">Paste the revised requirements</label>
+              <textarea id="revision-paste" maxlength="60000"></textarea></div>
+            <div><label for="revision-upload">Or upload a new .txt or .md revision</label>
+              <input id="revision-upload" type="file" accept=".md,.txt"></div>
+            <div class="actions"><button type="submit">Analyze revision</button>
+              <button type="button" id="example-v2" class="secondary" hidden>Use example revision</button></div>
+          </form>
+        </details>
+      </section>
+      <section class="card results" aria-labelledby="plan-title">
+        <h2 id="plan-title">Plan</h2>
+        <nav class="tabs" aria-label="Plan sections">
+          <button type="button" class="secondary" data-tab="overview" aria-pressed="true">Overview</button>
+          <button type="button" class="secondary" data-tab="stories" aria-pressed="false">Stories &amp; criteria</button>
+          <button type="button" class="secondary" data-tab="tasks" aria-pressed="false">Tasks</button>
+          <button type="button" class="secondary" data-tab="changes" aria-pressed="false">Changes</button>
+          <button type="button" class="secondary" data-tab="evidence" aria-pressed="false">Evidence</button>
+        </nav>
+        <div id="plan-view"></div>
+      </section>
+    </div>
+  </section>
+</main>
+</body>
+</html>

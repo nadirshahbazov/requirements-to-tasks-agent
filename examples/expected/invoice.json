@@ -1,0 +1,21 @@
+{
+  "v1": {
+    "requirement_count": 8,
+    "requirements": {
+      "REQ-01": "R-0001", "REQ-02": "R-0002", "REQ-03": "R-0003", "REQ-04": "R-0004",
+      "REQ-05": "R-0005", "REQ-06": "R-0006", "REQ-07": "R-0007", "REQ-08": "R-0008"
+    },
+    "blocking_questions": {"Q-0001": "R-0004", "Q-0002": "R-0007"},
+    "excluded_scope": "R-0008",
+    "strict_value": {"requirement": "R-0002", "outcome_contains": "strictly positive"}
+  },
+  "v2": {
+    "added": ["R-0009"],
+    "changed": ["R-0004"],
+    "removed": [],
+    "unchanged": ["R-0001", "R-0002", "R-0003", "R-0005", "R-0006", "R-0007", "R-0008"],
+    "threshold": "EUR 2,000",
+    "old_threshold_disposition": "superseded",
+    "report_disposition": "carried-forward"
+  }
+}

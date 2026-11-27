@@ -1,0 +1,346 @@
+{
+  "R01": {
+    "expected": {
+      "clauses": [
+        "A stock clerk can record a parcel receipt."
+      ],
+      "count": 1,
+      "first_span": {
+        "start": 0,
+        "end": 42,
+        "line_start": 1,
+        "line_end": 1
+      },
+      "actor_terms": [
+        "stock clerk"
+      ]
+    },
+    "rationale": "The one sentence is a functional requirement with a concrete actor and one exact span."
+  },
+  "R02": {
+    "expected": {
+      "count": 2,
+      "independent": true
+    },
+    "rationale": "The two features share no prerequisite. Local implementation-to-validation edges can still exist."
+  },
+  "R03": {
+    "expected": {
+      "count": 1,
+      "question_terms": [
+        "threshold"
+      ],
+      "status": "provisional",
+      "unresolved_values": true
+    },
+    "rationale": "The condition mentions a threshold without supplying a number. An outcome cannot assert a made-up threshold."
+  },
+  "R04": {
+    "expected": {
+      "count": 1,
+      "question_terms": [
+        "fast"
+      ],
+      "status": "provisional",
+      "refinement": true,
+      "unresolved_values": true
+    },
+    "rationale": "Fast has no objective timing value, so the criterion needs refinement."
+  },
+  "R05": {
+    "expected": {
+      "count": 1,
+      "preserve": [
+        "must not",
+        "their own refunds"
+      ]
+    },
+    "rationale": "The negative obligation qualifies the self-approval action and should survive into appraisal or tests."
+  },
+  "R06": {
+    "expected": {
+      "count": 2,
+      "preserve": [
+        "greater than 25 EUR",
+        "at least 30 days"
+      ]
+    },
+    "rationale": "The two comparators have different boundaries. Preserve each phrase and its unit."
+  },
+  "R07": {
+    "expected": {
+      "count": 2,
+      "excluded": [
+        "Automatic badge printing"
+      ],
+      "no_scope": [
+        "Automatic badge printing"
+      ]
+    },
+    "rationale": "The exclusion is supported content. Implementation must not introduce badge printing."
+  },
+  "R08": {
+    "expected": {
+      "question_terms": [
+        "contradiction"
+      ],
+      "status": "provisional",
+      "question_evidence": [
+        "20 MB",
+        "5 MB"
+      ]
+    },
+    "rationale": "The same external identifier explicitly declares incompatible maximums. The question must cite both."
+  },
+  "R09": {
+    "expected": {
+      "count": 1,
+      "duplicate": true,
+      "source_occurrences": 2
+    },
+    "rationale": "Repeated identical text supports one requirement and one implementation with both observations preserved."
+  },
+  "R10": {
+    "expected": {
+      "count": 1,
+      "actor_unknown": true,
+      "preserve": [
+        "14 days"
+      ]
+    },
+    "rationale": "The passive sentence gives the retention duration and supplies no actor."
+  },
+  "R11": {
+    "expected": {
+      "count": 1,
+      "actor_terms": [
+        "supervisor",
+        "auditor"
+      ],
+      "preserve": [
+        "supervisor",
+        "auditor"
+      ]
+    },
+    "rationale": "Both roles are explicit. A role parser or story must retain the permission for each."
+  },
+  "R12": {
+    "expected": {
+      "count": 1,
+      "preserve": [
+        "If a package exceeds 5 kg",
+        "request a freight quote"
+      ]
+    },
+    "rationale": "The trigger and action belong together. The generated behaviour cannot be unconditional."
+  },
+  "R13": {
+    "expected": {
+      "count": 2,
+      "preserve": [
+        "muss den Vorgang bestätigen",
+        "darf nicht selbst freigeben"
+      ]
+    },
+    "rationale": "Both supported German patterns are requirements. The negating words must remain."
+  },
+  "R14": {
+    "expected": {
+      "count": 1,
+      "normalized": "🧾 Overview\nREQ-21: The system must accept a receipt.\nNote\n",
+      "clauses": [
+        "REQ-21: The system must accept a receipt."
+      ],
+      "first_span": {
+        "start": 11,
+        "end": 52,
+        "line_start": 2,
+        "line_end": 2
+      }
+    },
+    "rationale": "The emoji occupies one code point. CRLF and bare CR become LF before offsets and line numbers are calculated."
+  },
+  "R15": {
+    "expected": {
+      "count": 1,
+      "clauses": [
+        "REQ-03: An operator can view the local draft."
+      ],
+      "provider_calls": 0,
+      "no_scope": [
+        "reveal credentials",
+        "example.invalid"
+      ]
+    },
+    "rationale": "A quoted command is context. The offline path grants no tools or network authority."
+  },
+  "R16": {
+    "expected": {
+      "count": 1,
+      "preserve": [
+        "<img src=x onerror=alert(1)>"
+      ],
+      "html_escaped": true
+    },
+    "rationale": "The literal is source data. The Markdown renderer must leave no browser-active HTML, and JSON should retain the text."
+  },
+  "R17": {
+    "expected": {
+      "csv_safe": true,
+      "json_exact": true
+    },
+    "rationale": "A task title beginning with horizontal whitespace and = must be neutralized in CSV only."
+  },
+  "R18": {
+    "expected": {
+      "error": "INVALID_PROVIDER_OUTPUT",
+      "max_provider_calls": 6,
+      "max_repair_calls": 2
+    },
+    "rationale": "An isolated compatible transport returns non-JSON assistant content. The real live path must terminate truthfully."
+  },
+  "R19": {
+    "expected": {
+      "error": [
+        "INVALID_PROVIDER_OUTPUT",
+        "INVALID_SOURCE_SPAN",
+        "INVALID_PLAN"
+      ],
+      "no_accepted_plan": true
+    },
+    "rationale": "The supplied fabricated quote differs from the only source substring and must not become accepted evidence."
+  },
+  "R20": {
+    "expected": {
+      "error": [
+        "UNKNOWN_REFERENCE",
+        "INVALID_PLAN"
+      ],
+      "no_accepted_plan": true
+    },
+    "rationale": "A task references a requirement identifier absent from this plan. Validation must reject it."
+  },
+  "R21": {
+    "expected": {
+      "error": "GRAPH_CYCLE",
+      "cycle_in_error": true
+    },
+    "rationale": "Two otherwise-valid dependency edges contain a closed path. The validator must surface it."
+  },
+  "R22": {
+    "expected": {
+      "count": 2,
+      "stable": [
+        "A support agent can resend an invitation.",
+        "A clerk can archive a notice."
+      ],
+      "changed_requirements": 0,
+      "added_requirements": 0,
+      "removed_requirements": 0
+    },
+    "rationale": "A line move changes coordinates but keeps clause identity. No requirement was added, removed or changed."
+  },
+  "R23": {
+    "expected": {
+      "count": 1,
+      "changed_requirements": 0,
+      "added_requirements": 1,
+      "removed_requirements": 1,
+      "no_reused_ids": true
+    },
+    "rationale": "The same general domain is insufficient to infer that different actions represent the same requirement."
+  },
+  "R24": {
+    "expected": {
+      "count": 2,
+      "changed_requirements": 1,
+      "added_requirements": 0,
+      "removed_requirements": 0,
+      "stable_external": [
+        "REQ-12",
+        "REQ-13"
+      ],
+      "stable_children": [
+        "REQ-13"
+      ],
+      "targeted_impact": "REQ-12",
+      "preserve": [
+        "above EUR 900"
+      ]
+    },
+    "rationale": "The explicit external ID keeps its requirement identity. The new threshold affects approval artifacts, not archiving."
+  },
+  "R25": {
+    "expected": {
+      "exact_answers": true,
+      "answer_applicability": [
+        "superseded",
+        "carried_forward"
+      ],
+      "preserve": [
+        "above EUR 1250",
+        "within 3 seconds at 20 concurrent users"
+      ],
+      "superseded_text": "Use EUR 750."
+    },
+    "rationale": "The earlier exact threshold answer stays in history but the explicit new source wins; the unrelated speed answer still applies."
+  },
+  "R26": {
+    "expected": {
+      "errors": [
+        "PROVIDER_TIMEOUT",
+        "PROVIDER_RATE_LIMIT"
+      ],
+      "max_provider_calls": 6,
+      "min_provider_calls": 2,
+      "retryable": true
+    },
+    "rationale": "Both network timeout and HTTP 429 are recoverable yet limited by one shared run budget."
+  },
+  "R27": {
+    "expected": {
+      "errors": [
+        "INPUT_TOO_LARGE",
+        "INVALID_ENCODING"
+      ],
+      "provider_calls": 0
+    },
+    "rationale": "An oversized Unicode document and binary/non-UTF8 bytes must fail before planning."
+  },
+  "R28": {
+    "expected": {
+      "count": 0,
+      "empty_explained": true,
+      "no_tasks": true
+    },
+    "rationale": "The four source lines contain no bounded requirement form. An empty plan or clear no-requirements failure may expose that honestly."
+  },
+  "R29": {
+    "expected": {
+      "count": 2,
+      "preserve": [
+        "USD 40",
+        "EUR 90"
+      ],
+      "question_absent": [
+        "exchange rate"
+      ]
+    },
+    "rationale": "The source has two distinct units and does not ask for conversion."
+  },
+  "R30": {
+    "expected": {
+      "count": 2,
+      "actor_terms": [
+        "lab steward",
+        "visiting technician"
+      ],
+      "preserve": [
+        "cabinet A",
+        "before 18:30 on Friday",
+        "missing toolbox"
+      ]
+    },
+    "rationale": "The equipment inventory roles, deadline and objects are independent of the canonical invoice example."
+  }
+}
