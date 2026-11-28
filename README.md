@@ -4,7 +4,7 @@ Requirements-to-Tasks Agent turns text or Markdown into source-linked requiremen
 stories, acceptance criteria, and tasks. It surfaces open questions and tracks what
 changes between revisions.
 
-![Source-linked invoice requirements and the open approval-threshold question](docs/screenshots/workflow.png)
+![Source-linked invoice requirements and the open approval-threshold question](docs/screenshots/invoice-evidence.png)
 
 *The invoice example shows a provisional plan with the source evidence highlighted.*
 
