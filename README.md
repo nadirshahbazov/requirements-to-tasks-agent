@@ -2,45 +2,85 @@
 
 Requirements-to-Tasks Agent turns a text or Markdown specification into source-linked requirements, questions, stories, acceptance criteria and a task plan. It tracks which decisions and tasks change across revisions.
 
-![Requirements-to-Tasks Agent showing the built-in example](docs/screenshots/workflow.png)
+[Quick start offline](#quick-start-offline) · [Example walkthrough](#example-walkthrough)
 
-## Start in offline mode
+![The offline invoice example with its source, extracted requirements and threshold question](docs/screenshots/workflow.png)
 
-Install Python 3.12 and [uv](https://docs.astral.sh/uv/), then run from this repository.
+## Quick start offline
+
+Install Git, Python 3.12, and uv. Offline rules require no API key. [Git](https://git-scm.com/downloads) · [Python](https://www.python.org/downloads/) · [uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+1. **Download and install.** Run these commands in a terminal.
+
+   ```sh
+   git clone https://github.com/nadirshahbazov/requirements-to-tasks-agent.git
+   cd requirements-to-tasks-agent
+   uv sync --frozen --no-dev
+   ```
+
+2. **Start the local server.**
+
+   ```sh
+   uv run --frozen --no-dev requirements-agent serve --host 127.0.0.1 --port 8000
+   ```
+
+   Wait for `Uvicorn running on http://127.0.0.1:8000`. Keep that terminal open
+   while you use the app. Press **Ctrl+C** there to stop it.
+
+3. **Open the app on the same computer.** Enter `http://127.0.0.1:8000` in your
+   browser. The page shows **Offline rules** with the default settings. Select
+   **Try example** to see the first invoice plan, or paste your own text and
+   choose **Offline rules** under **Planning mode**.
+
+### If the page does not open
+
+Check that the server terminal is still running and that its printed address
+matches your browser address. `127.0.0.1` means the machine running the browser.
+If you started the server remotely, use a browser there or run the setup on
+your computer.
+
+If the terminal reports that port 8000 is in use, start the app on another free
+port and use that port in the browser.
 
 ```sh
-uv sync --frozen
-uv run requirements-agent serve --host 127.0.0.1 --port 8000
+uv run --frozen --no-dev requirements-agent serve --host 127.0.0.1 --port 8766
 ```
 
-Open [the local application](http://127.0.0.1:8000). The default **Offline rules**
-mode uses deterministic logic and requires no API key. **Live AI** is optional.
+With that command, open `http://127.0.0.1:8766` after the startup line appears.
+For a connection check, add `/healthz` to the address shown in the terminal.
+The running app returns `{"status":"ok"}`.
 
-Select **Try example** to import an invoice-approval specification. The first plan
-keeps the approval threshold and reporting target open. Enter a clarification and
-regenerate to see its evidence. Import `examples/invoice_approval_v2.md` as a revision
-to see the new EUR 2,000 threshold, the earlier answer in history and the added audit
-export requirement.
+## Example walkthrough
 
-For a command-line demonstration that writes no data to the server:
+1. Select **Try example**. The provisional plan has an open approval threshold
+   and reporting target. Click a line reference to highlight the supporting text.
+2. Answer the threshold question with `EUR 1,000` and select **Save answer and
+   regenerate**. The plan retains the answer as evidence.
+3. Under **Source**, expand **Import a new revision** and select **Use example
+   revision**. **Changes** shows the new EUR 2,000 threshold, the superseded
+   answer, and the added audit export requirement.
+4. Select **Download JSON**, **Markdown**, or **Task CSV** for the revised plan.
+
+## Command line and API
+
+Run the demo from a terminal to write the sample plans without starting a server.
 
 ```sh
-uv run requirements-agent demo --output-dir ./demo-output
+uv run --frozen --no-dev requirements-agent demo --output-dir ./demo-output
 ```
-
-## CLI and HTTP
 
 ```sh
-uv run requirements-agent analyze examples/invoice_approval_v1.md --provider demo --output ./plan.json
-uv run requirements-agent validate ./plan.json --source examples/invoice_approval_v1.md
-uv run requirements-agent answer ./plan.json --answers examples/clarification_answers.json --output ./answered.json
-uv run requirements-agent revise ./answered.json --source examples/invoice_approval_v2.md --output ./revised.json
-uv run requirements-agent export ./revised.json --format md --output ./plan.md
+uv run --frozen --no-dev requirements-agent analyze examples/invoice_approval_v1.md --provider demo --output ./plan.json
+uv run --frozen --no-dev requirements-agent validate ./plan.json --source examples/invoice_approval_v1.md
+uv run --frozen --no-dev requirements-agent answer ./plan.json --answers examples/clarification_answers.json --output ./answered.json
+uv run --frozen --no-dev requirements-agent revise ./answered.json --source examples/invoice_approval_v2.md --output ./revised.json
+uv run --frozen --no-dev requirements-agent export ./revised.json --format md --output ./plan.md
 ```
 
-Run `uv run requirements-agent --help` for commands and `--help` on a subcommand for
-its options. CLI exports use UTF-8 on stdout and in files. The running app provides [local OpenAPI documentation](http://127.0.0.1:8000/docs)
-and [health](http://127.0.0.1:8000/healthz).
+Run `uv run --frozen --no-dev requirements-agent --help` for commands and
+`--help` on a subcommand for its options. CLI exports use UTF-8 on stdout and
+in files. Add `/docs` to the running server address for its OpenAPI
+documentation.
 
 For a reusable assistant procedure, see the [Skill Scout acceptance criteria example](https://github.com/nadirshahbazov/skill-scout/tree/main/examples/skills/draft-acceptance-criteria).
 
@@ -50,9 +90,11 @@ For a reusable assistant procedure, see the [Skill Scout acceptance criteria exa
 docker compose up --build
 ```
 
-Compose publishes to loopback on port 8000. If running all three portfolio
-apps together, keep the CSV agent on 8000, use 8001 for requirements, and
-8002 for SQL. Pass `--port` to the CLI or set `HOST_PORT` for Compose.
+Compose publishes to `http://127.0.0.1:8000`. Set `HOST_PORT` to change the
+published port. If you run the three portfolio apps together, you can use port
+8000 for CSV, 8001 for requirements, and 8002 for SQL on the same computer.
+Use `--port` for the CLI server or `HOST_PORT` for Compose, and open the matching
+address in your browser.
 
 ## Live AI
 
