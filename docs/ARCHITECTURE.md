@@ -19,8 +19,15 @@ provisional exports.
 Workspace revisions and immutable answer events remain separate. Identity matching
 uses unique explicit source IDs and unchanged normalized clauses. The revision
 report surfaces changed requirements, affected tasks and clarification applicability.
-Per-workspace locking and atomic writes protect storage updates. Opaque workspace
-IDs and same-origin request checks protect the local browser workflow.
+A number resolves a threshold question when a supported pattern ties it to the
+threshold. An unrelated deadline leaves the question open. Acceptance criteria
+keep the source rule and add accepted clarifications as separate exact evidence.
+
+Per-workspace locking and atomic writes protect storage updates. POSIX uses
+`flock` and Windows uses an exclusive byte-range lock. Successful reads extend
+inactivity using the workspace file timestamp without rewriting its contents.
+Same-origin request checks protect the local browser workflow, and the current
+tab remembers the opaque workspace ID so it can reopen the plan after a refresh.
 
 ## Trust and operations
 

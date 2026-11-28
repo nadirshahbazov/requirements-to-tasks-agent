@@ -11,11 +11,16 @@ ProposalRows = tuple[list[Story], list[Criterion], list[Task], list[Dependency]]
 
 
 def ready_evidence(requirement: Requirement, questions: Sequence[Question]) -> list[Evidence]:
-    evidence = [source_evidence(span) for span in requirement.source_spans]
-    for question in questions:
-        if question.state == "answered":
-            evidence.extend(part for part in question.evidence if part.kind == "clarification")
-    return evidence
+    decisions = [
+        item
+        for question in questions
+        if question.blocking and question.state == "answered"
+        for item in question.evidence
+        if item.kind == "clarification"
+    ][:99]
+    # Keep the exact decision evidence when repeated clauses fill the source-span budget.
+    source = [source_evidence(span) for span in requirement.source_spans[: 100 - len(decisions)]]
+    return [*source, *decisions]
 
 
 def indexed_questions(questions: list[Question]) -> dict[str, list[Question]]:
@@ -38,9 +43,16 @@ def propose(
             question.id for question in related if question.blocking and question.state == "open"
         ]
         evidence = ready_evidence(requirement, related)
-        clarification = [item.quote for item in evidence if item.kind == "clarification"]
-        # Each source or answer remains available separately as exact evidence.
-        resolved = "\n".join(clarification) if clarification else requirement.description
+        resolved = "\n".join(
+            [
+                requirement.description,
+                *(
+                    f"Clarification: {item.quote}"
+                    for item in evidence
+                    if item.kind == "clarification"
+                ),
+            ]
+        )
         exclusion = requirement.type == "exclusion"
         if not exclusion:
             stories.append(

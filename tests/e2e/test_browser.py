@@ -157,3 +157,20 @@ def test_provider_failure_requires_explicit_offline_recovery(page, app_url):
     expect(page.get_by_text("rev-0001 · ready · plan 1", exact=True)).to_be_visible()
     expect(page.locator("#active-mode")).to_have_text("Offline rules")
     expect(page.get_by_text("R-0001 · Reviewers must attest", exact=False)).to_be_visible()
+
+
+def test_reload_reopens_the_workspace_in_the_current_tab(page, app_url):
+    page.goto(app_url)
+    page.get_by_role("button", name="Try example").click()
+    expect(page.get_by_text("rev-0001 · provisional · plan 1", exact=True)).to_be_visible()
+
+    page.reload()
+    expect(page.get_by_text("rev-0001 · provisional · plan 1", exact=True)).to_be_visible()
+    expect(page.get_by_label("Numbered source text")).to_contain_text("A finance clerk can submit")
+    expect(page.get_by_role("link", name="Download JSON")).to_be_visible()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Delete workspace", exact=True).click()
+    expect(page.get_by_role("heading", name="Import requirements")).to_be_visible()
+    page.reload()
+    expect(page.get_by_role("heading", name="Import requirements")).to_be_visible()

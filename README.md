@@ -42,6 +42,8 @@ Run `uv run requirements-agent --help` for commands and `--help` on a subcommand
 its options. The running app provides [local OpenAPI documentation](http://127.0.0.1:8000/docs)
 and [health](http://127.0.0.1:8000/healthz).
 
+For a reusable assistant procedure, see the [Skill Scout acceptance criteria example](https://github.com/nadirshahbazov/skill-scout/tree/main/examples/skills/draft-acceptance-criteria).
+
 ## Docker
 
 ```sh

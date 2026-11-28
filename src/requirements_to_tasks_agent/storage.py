@@ -1,12 +1,12 @@
 """Local workspaces with atomic private writes, locks and inactivity expiry."""
 
-import fcntl
+import errno
 import os
 import re
 import tempfile
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,6 +17,35 @@ from .schemas import Mode, Plan, Record, ShortText, Source, WorkspaceStatus
 
 WORKSPACE = re.compile(r"^w-[0-9a-f]{32}$")
 DEFAULT_TTL = 24 * 60 * 60
+
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
+
+@contextmanager
+def _exclusive_lock(descriptor: int) -> Iterator[None]:
+    if os.name != "nt":
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+        return
+
+    # The CRT's blocking command abandons the lock after ten retries.
+    # A local live plan can run longer, so keep waiting on contention.
+    while True:
+        try:
+            msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            break
+        except OSError as error:
+            if error.errno not in {errno.EACCES, errno.EDEADLK}:
+                raise
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
 
 
 class Workspace(Record):
@@ -97,28 +126,36 @@ class Store:
             raise _unavailable()
         lock_name = self.directory / f"{identity}.lock"
         descriptor = os.open(lock_name, os.O_CREAT | os.O_RDWR, 0o600)
-        with os.fdopen(descriptor, "rb") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with os.fdopen(descriptor, "r+b") as lock, _exclusive_lock(lock.fileno()):
+                if not data.is_file():
+                    raise _unavailable()
+                yield data
+        finally:
             if not data.is_file():
-                raise _unavailable()
-            yield data
+                # IDs are never reused. An existing waiter still checks for the data under lock.
+                # Windows may keep the sidecar until the last of those handles is closed.
+                with suppress(PermissionError):
+                    lock_name.unlink(missing_ok=True)
 
     @contextmanager
-    def access(self, identity: str) -> Iterator[Workspace]:
+    def access(self, identity: str, *, write: bool = True) -> Iterator[Workspace]:
         with self._lock(identity) as data:
+            if time.time() - data.stat().st_mtime >= self.ttl:
+                data.unlink()
+                raise _unavailable()
             try:
                 workspace = Workspace.model_validate_json(data.read_bytes())
             except ValidationError as error:
                 raise AppError(
                     "WORKSPACE_INVALID", "The stored workspace could not be read.", 500
                 ) from error
-            if time.time() - workspace.touched >= self.ttl:
-                data.unlink(missing_ok=True)
-                raise _unavailable()
-            # On successful read-only access, update the last-activity time.
             yield workspace
-            if data.is_file():
+            if write:
                 self.save(workspace)
+            else:
+                # Reads renew inactivity without rewriting retained plans and source content.
+                os.utime(data, None)
 
     def delete(self, identity: str) -> None:
         with self._lock(identity) as data:

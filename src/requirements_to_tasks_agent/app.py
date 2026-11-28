@@ -108,7 +108,7 @@ def create_app(
 
     application = FastAPI(
         title="Requirements-to-Tasks Agent",
-        version="0.1.0",
+        version="0.1.1",
         docs_url=None,
         redoc_url=None,
         lifespan=lifespan,
@@ -158,6 +158,8 @@ def create_app(
     def run(
         workspace: Workspace,
         answers: tuple[AnswerInput, ...] = (),
+        *,
+        new_mark: tuple[int, int] | None = None,
     ):
         if len(workspace.plans) >= 100:
             raise AppError(
@@ -165,8 +167,11 @@ def create_app(
                 "A workspace retains up to 100 plans. Import into a new workspace.",
                 413,
             )
-        workspace.status = "analyzing"
-        store.save(workspace)
+        revision = workspace.source.revision_id
+        marks = list(workspace.marked.get(revision, ()))
+        if new_mark is not None and new_mark not in marks:
+            marks.append(new_mark)
+
         try:
             provider = (
                 (
@@ -183,13 +188,17 @@ def create_app(
                 workspace.mode,
                 workspace.plan,
                 answers,
-                workspace.marked.get(workspace.source.revision_id, ()),
+                marks,
                 provider,
             )
-        except AppError:
-            workspace.status = "failed"
-            store.save(workspace)
+        except AppError as error:
+            if error.status_code >= 500:
+                workspace.status = "failed"
+                store.save(workspace)
             raise
+
+        if new_mark is not None:
+            workspace.marked[revision] = marks
         workspace.plans.append(plan)
         workspace.status = plan.status
         return {"plan_version": plan.plan_version, "status": plan.status, "plan": plan}
@@ -203,12 +212,12 @@ def create_app(
 
     @application.get("/api/workspaces/{identity}")
     def inspect(identity: str):
-        with store.access(identity) as workspace:
+        with store.access(identity, write=False) as workspace:
             return _metadata(workspace)
 
     @application.get("/api/workspaces/{identity}/source/{revision}")
     def read_source(identity: str, revision: Identifier):
-        with store.access(identity) as workspace:
+        with store.access(identity, write=False) as workspace:
             source = next(
                 (item for item in workspace.revisions if item.revision_id == revision), None
             )
@@ -229,15 +238,13 @@ def create_app(
             span = make_span(workspace.source, body.start, body.end)
             if not span.quote.strip():
                 raise AppError("INVALID_SOURCE_SPAN", "Select meaningful text in the source.")
-            spans = workspace.marked.setdefault(workspace.source.revision_id, [])
+            spans = workspace.marked.get(workspace.source.revision_id, ())
             pair = span.start, span.end
             if len(spans) >= 100 and pair not in spans:
                 raise AppError(
                     "INPUT_TOO_LARGE", "You can mark up to 100 source spans per revision.", 413
                 )
-            if pair not in spans:
-                spans.append(pair)
-            result = run(workspace)
+            result = run(workspace, new_mark=pair)
             record = next(
                 (
                     req
@@ -283,7 +290,7 @@ def create_app(
         from_revision: Identifier | None = None,
         to_revision: Identifier | None = None,
     ):
-        with store.access(identity) as workspace:
+        with store.access(identity, write=False) as workspace:
             current = _retained(workspace, to_plan, to_revision)
             if from_plan is not None or from_revision is not None:
                 previous = _retained(workspace, from_plan, from_revision)
@@ -306,7 +313,7 @@ def create_app(
     def export(identity: str, format: str = "json", plan_version: int | None = None):
         if format not in EXPORT_FORMATS:
             raise AppError("INVALID_EXPORT_FORMAT", "Choose json, md, csv, or requirements-csv.")
-        with store.access(identity) as workspace:
+        with store.access(identity, write=False) as workspace:
             plan = _retained(workspace, plan_version)
             content_type, extension = EXPORT_FORMATS[format]
             name = f"requirements-{plan.source_revision_id}-plan-{plan.plan_version}"

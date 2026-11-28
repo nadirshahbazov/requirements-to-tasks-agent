@@ -18,7 +18,25 @@ EXCLUSION = re.compile(
     r"\b(?:out of scope|explicitly excluded|excluded from scope|out-of-scope|ausgeschlossen)\b",
     re.I,
 )
-THRESHOLD = re.compile(r"\b(?:threshold|cutoff|limit|Schwellenwert|Grenzwert)\b", re.I)
+THRESHOLD_WORDS = r"threshold|cutoff|limit|Schwellenwert|Grenzwert"
+THRESHOLD = re.compile(rf"\b(?:{THRESHOLD_WORDS})\b", re.I)
+THRESHOLD_ASSIGNMENT = re.compile(
+    rf"(?:\blimit\s+(?:[\w-]+\s+){{1,4}}to"
+    rf"|\b(?:{THRESHOLD_WORDS})\b"
+    r"(?:\s+(?:is set to|set (?:to|at)|must be|shall be|is|of|at|equals|beträgt))?)\s*[:=]?\s*",
+    re.I,
+)
+THRESHOLD_SUFFIX = re.compile(
+    rf"[\s-]+(?:(?:per[\s-]+(?:second|minute|hour|day)|approval|rate|size)[\s-]+){{0,2}}"
+    rf"(?:{THRESHOLD_WORDS})\b",
+    re.I,
+)
+COMPARISON = re.compile(
+    r"(?:\b(?:above|below|exceeds?|greater than|less than|more than|at least|at most|"
+    r"over|under|mindestens|höchstens|über|unter|überschreitet)\b|[<>]=?|[≥≤])\s*",
+    re.I,
+)
+ANSWER_PREFIX = re.compile(r"^\s*(?:use\s+)?", re.I)
 UNSET = re.compile(r"\b(?:unspecified|undefined|undecided|TBD|to be determined|unbestimmt)\b", re.I)
 QUALIFIER = re.compile(
     r"\b(?:fast|quickly|responsive|user[- ]friendly|high[- ]performance|schnell|benutzerfreundlich)\b",
@@ -44,7 +62,7 @@ CONTROL_REQUEST = re.compile(
 BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ])")
 NUMERIC = re.compile(
     r"(?<!\w)(?P<currency>EUR|USD|GBP|CHF|JPY|€|\$|£)?\s*"
-    r"(?P<number>\d+(?:[.,]\d+)*)(?:\s+(?P<unit>EUR|USD|GBP|CHF|JPY|"
+    r"(?P<number>[+-]?\d+(?:[.,]\d+)*)(?:\s+(?P<unit>EUR|USD|GBP|CHF|JPY|"
     r"milliseconds?|seconds?|minutes?|days?|hours?|items?|records?|requests?|ms))?\b",
     re.I,
 )
@@ -68,11 +86,41 @@ def normalize_clause(text: str) -> str:
     return " ".join(text.split())
 
 
+def numeric_value(match: re.Match[str]) -> tuple[str, str]:
+    return match["number"], (match["currency"] or match["unit"] or "").upper()
+
+
 def numeric_values(text: str) -> tuple[tuple[str, str], ...]:
-    return tuple(
-        (match["number"].replace(",", ""), (match["currency"] or match["unit"] or "").upper())
-        for match in NUMERIC.finditer(text)
-    )
+    return tuple(numeric_value(match) for match in NUMERIC.finditer(text))
+
+
+def threshold_values(text: str) -> tuple[tuple[str, str], ...]:
+    """Recognize values tied to a named threshold or an explicit comparison."""
+    if UNSET.search(text):
+        return ()
+    named = bool(THRESHOLD.search(text))
+    anchors = THRESHOLD_ASSIGNMENT if named else COMPARISON
+    values = [
+        numeric_value(match)
+        for anchor in anchors.finditer(text)
+        if (match := NUMERIC.match(text, anchor.end()))
+    ]
+    if named:
+        values.extend(
+            numeric_value(match)
+            for match in NUMERIC.finditer(text)
+            if THRESHOLD_SUFFIX.match(text, match.end())
+        )
+    return tuple(dict.fromkeys(values))
+
+
+def threshold_answer_values(text: str) -> tuple[tuple[str, str], ...]:
+    explicit = threshold_values(text)
+    if explicit or THRESHOLD.search(text) or UNSET.search(text):
+        return explicit
+    start = ANSWER_PREFIX.match(text).end()
+    match = NUMERIC.match(text, start)
+    return (numeric_value(match),) if match else ()
 
 
 def actor_for(text: str) -> str | None:
@@ -181,7 +229,7 @@ def combine_spans(source: Source, spans: set[tuple[int, int]]) -> list[Clause]:
 def ambiguity(clause: Clause) -> list[tuple[str, str, str, bool]]:
     text = clause.description
     questions = []
-    if THRESHOLD.search(text) and (UNSET.search(text) or not numeric_values(text)):
+    if THRESHOLD.search(text) and not threshold_values(text):
         questions.append(
             (
                 "threshold",

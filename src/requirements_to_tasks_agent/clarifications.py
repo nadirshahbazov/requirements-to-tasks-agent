@@ -6,7 +6,15 @@ from datetime import UTC, datetime
 from .errors import AppError
 from .identity import Identity
 from .ingestion import digest
-from .offline_planner import MEASURE, UNKNOWN_ACTOR, UNSET, normalize_clause, numeric_values
+from .offline_planner import (
+    MEASURE,
+    UNKNOWN_ACTOR,
+    UNSET,
+    normalize_clause,
+    numeric_values,
+    threshold_answer_values,
+    threshold_values,
+)
 from .schemas import Answer, AnswerApplicability, AnswerInput, Plan, Requirement, Source
 from .source_spans import answer_evidence, source_evidence
 
@@ -74,11 +82,7 @@ def disposition(
             for item in linked
             if item.extraction_status == "supported"
             and (
-                (
-                    answer.purpose == "threshold"
-                    and not UNSET.search(item.description)
-                    and numeric_values(item.description)
-                )
+                (answer.purpose == "threshold" and threshold_values(item.description))
                 or (answer.purpose == "quality-target" and MEASURE.search(item.description))
             )
         ]
@@ -95,11 +99,18 @@ def disposition(
 def conflict(answer: Answer, linked: list[Requirement]) -> bool:
     if answer.purpose == "source-conflict":
         return True
-    answer_values = set(numeric_values(answer.text))
-    if not answer_values or answer.purpose not in {"threshold", "quality-target"}:
+    if answer.purpose not in {"threshold", "quality-target"}:
+        return False
+    is_threshold = answer.purpose == "threshold"
+    answer_values = set(
+        threshold_answer_values(answer.text) if is_threshold else numeric_values(answer.text)
+    )
+    if not answer_values:
         return False
     for item in linked:
-        source_values = set(numeric_values(item.description))
+        source_values = set(
+            threshold_values(item.description) if is_threshold else numeric_values(item.description)
+        )
         if (
             source_values
             and not source_values & answer_values
@@ -112,7 +123,7 @@ def conflict(answer: Answer, linked: list[Requirement]) -> bool:
 def resolves(answer: Answer) -> bool:
     """Unparseable refinements stay as recorded answers with the question open."""
     if answer.purpose == "threshold":
-        return bool(numeric_values(answer.text)) and not UNSET.search(answer.text)
+        return bool(threshold_answer_values(answer.text))
     if answer.purpose == "quality-target":
         return bool(MEASURE.search(answer.text)) and not UNSET.search(answer.text)
     if answer.purpose == "actor":

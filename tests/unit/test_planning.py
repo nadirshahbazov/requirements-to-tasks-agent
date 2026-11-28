@@ -247,3 +247,74 @@ def test_rejects_unknown_requirement_and_to_be_superseded_bad_answer():
             answers=[AnswerInput(question_id="Q-9999", text="Use EUR 25.")],
         )
     assert caught.value.code == "UNKNOWN_REFERENCE"
+
+
+def test_revised_threshold_does_not_use_an_unrelated_deadline():
+    first = ingest(
+        "REQ-04: When the balance exceeds an unspecified threshold, "
+        "reviewers must approve the invoice within 5 days."
+    )
+    initial = analyze(WORKSPACE, first)
+    question = initial.questions[0]
+    unrelated = analyze(
+        WORKSPACE,
+        first,
+        previous=initial,
+        answers=[AnswerInput(question_id=question.id, text="Reviewers have 5 days.")],
+    )
+    assert unrelated.status == "provisional"
+    assert unrelated.questions[0].state == "open"
+
+    answer = "EUR 1,000."
+    answered = analyze(
+        WORKSPACE,
+        first,
+        previous=unrelated,
+        answers=[AnswerInput(question_id=question.id, text=answer)],
+    )
+    assert answered.status == "ready"
+    assert answered.criteria[0].outcome is not None
+    assert "reviewers must approve the invoice within 5 days" in answered.criteria[0].outcome
+    assert f"Clarification: {answer}" in answered.criteria[0].outcome
+    assert all(
+        "within 5 days" in item.description and answer in item.description
+        for item in answered.tasks
+    )
+
+    changed = ingest(
+        first.text.replace("an unspecified threshold", "a threshold"), revision_id="rev-0002"
+    )
+    revision = analyze(WORKSPACE, changed, previous=answered)
+    assert revision.status == "provisional"
+    assert revision.questions[0].state == "open"
+    assert revision.criteria[0].outcome is None
+    assert revision.answer_applicability[-1].disposition == "stale"
+
+    explicit = ingest(
+        changed.text.replace("a threshold", "a threshold of EUR 2,000"),
+        revision_id="rev-0003",
+    )
+    new_value = analyze(WORKSPACE, explicit, previous=revision)
+    assert new_value.status == "ready"
+    assert new_value.answer_applicability[-1].disposition == "superseded"
+    assert new_value.criteria[0].outcome is not None
+    assert "EUR 2,000" in new_value.criteria[0].outcome
+    assert "EUR 1,000" not in new_value.criteria[0].outcome
+
+
+def test_clarification_evidence_fits_after_repeating_a_clause_at_span_limit():
+    source = ingest("\n".join(["Clerks must approve invoices above a threshold."] * 100))
+    initial = analyze(WORKSPACE, source)
+    assert len(initial.requirements[0].source_spans) == 100
+    clarification = AnswerInput(
+        question_id=next(q.id for q in initial.questions if q.purpose == "threshold"),
+        text="EUR 10,000",
+    )
+    done = analyze(WORKSPACE, source, previous=initial, answers=[clarification])
+    assert done.status == "ready"
+    assert len(done.requirements[0].source_spans) == 100
+    criterion = done.criteria[0]
+    assert len(criterion.evidence) == 100
+    assert criterion.evidence[0].kind == "source"
+    assert criterion.evidence[-1].kind == "clarification"
+    assert criterion.evidence[-1].quote == clarification.text

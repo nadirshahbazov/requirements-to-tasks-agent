@@ -1,6 +1,7 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
+const workspaceStorageKey = "requirements-agent.current-workspace";
 const state = { workspace: null, plan: null, source: null, tab: "overview", busy: false, example: false, changes: null, selectedMode: false };
 
 function element(name, value, className) {
@@ -40,9 +41,35 @@ async function api(path, method = "GET", data) {
   const response = await fetch(path, options);
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error([payload.code, payload.message].filter(Boolean).join(" — ") || "The request failed.");
+    const error = new Error([payload.code, payload.message].filter(Boolean).join(" — ") || "The request failed.");
+    error.code = payload.code;
+    throw error;
   }
   return payload;
+}
+
+function savedWorkspace() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(workspaceStorageKey));
+    return saved && /^w-[a-f0-9]{32}$/.test(saved.id) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberWorkspace() {
+  try {
+    if (state.workspace) {
+      sessionStorage.setItem(workspaceStorageKey, JSON.stringify({
+        id: state.workspace.id,
+        example: state.example,
+      }));
+    } else {
+      sessionStorage.removeItem(workspaceStorageKey);
+    }
+  } catch {
+    // The current workspace remains open when the browser disables tab storage.
+  }
 }
 
 function endpoint(route = "") {
@@ -89,6 +116,7 @@ async function loadInitial({ kind, source, file, title, mode, filename }) {
   } else {
     state.workspace = await api("/api/workspaces", "POST", { title, mode, source_text: source });
   }
+  rememberWorkspace();
   showWorkspace();
   await showSource(state.workspace.source_revision_id);
   await runPlan(mode);
@@ -124,8 +152,10 @@ function showWorkspace() {
   if (!state.workspace) return;
   const current = state.workspace;
   byId("workspace-title").textContent = current.title;
-  byId("workspace-state").textContent = `${current.source_revision_id} · ${current.status}` +
-    (state.plan ? ` · plan ${state.plan.plan_version}` : "");
+  const planLabel = state.plan ? ` · plan ${state.plan.plan_version}` : "";
+  const priorRevision = state.plan && state.plan.source_revision_id !== current.source_revision_id
+    ? ` from ${state.plan.source_revision_id}` : "";
+  byId("workspace-state").textContent = `${current.source_revision_id} · ${current.status}${planLabel}${priorRevision}`;
   byId("run-actions").hidden = !["failed", "imported"].includes(current.status);
   byId("retry-offline").hidden = current.mode === "demo";
   byId("example-v2").hidden = !state.example || current.revisions.length > 1;
@@ -405,21 +435,22 @@ byId("mode").addEventListener("change", () => { state.selectedMode = true; updat
 byId("retry").addEventListener("click", () => work("Retrying the plan…", () => runPlan(state.workspace.mode)));
 byId("retry-offline").addEventListener("click", () => work("Analyzing with Offline rules…", () => runPlan("demo")));
 byId("source-version").addEventListener("change", () => work("Opening source revision…", () => showSource(byId("source-version").value)));
-byId("new").addEventListener("click", () => {
-  if (state.busy) return;
+function closeWorkspace() {
   Object.assign(state, { workspace: null, plan: null, source: null, changes: null, example: false });
+  rememberWorkspace();
   byId("import").reset();
   byId("error").hidden = true;
   showWorkspace();
+}
+
+byId("new").addEventListener("click", () => {
+  if (!state.busy) closeWorkspace();
 });
 byId("delete").addEventListener("click", () => {
   if (!window.confirm("Delete this workspace and all its saved revisions?")) return;
   work("Deleting workspace…", async () => {
     await api(endpoint(), "DELETE");
-    Object.assign(state, { workspace: null, plan: null, source: null, changes: null, example: false });
-    byId("import").reset();
-    showWorkspace();
-    byId("progress").textContent = "Workspace deleted.";
+    closeWorkspace();
   });
 });
 byId("mark").addEventListener("click", () => work("Validating source selection…", async () => {
@@ -456,6 +487,22 @@ for (const item of document.querySelectorAll("[data-tab]")) {
 }
 
 updateMode();
+const saved = savedWorkspace();
+if (saved) {
+  work("Reopening the current workspace…", async () => {
+    try {
+      state.workspace = await api(`/api/workspaces/${saved.id}`);
+    } catch (error) {
+      if (error.code === "WORKSPACE_EXPIRED") rememberWorkspace();
+      throw error;
+    }
+    state.plan = state.workspace.plan;
+    state.changes = state.plan?.changes;
+    state.example = saved.example === true;
+    showWorkspace();
+    await showSource(state.workspace.source_revision_id);
+  });
+}
 api("/readyz").then(({ default_mode }) => {
   if (!state.workspace && !state.selectedMode && default_mode) {
     byId("mode").value = default_mode;

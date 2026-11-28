@@ -177,3 +177,45 @@ def test_cli_file_commands_and_exit_codes(tmp_path):
     assert (tmp_path / "demo-output/plan-v2.csv").exists()
     assert cli("demo").returncode == 2
     assert cli("demo", "--overwrite").returncode == 0
+
+
+def test_rejected_selection_keeps_the_previous_plan_and_allows_retry(tmp_path):
+    store = Store(tmp_path)
+    source = "\n".join(
+        f"REQ-{number}: Reviewers must check category {number}." for number in range(1, 101)
+    )
+    context = "Additional background information."
+    source += f"\n{context}"
+    with TestClient(create_app(store, Settings()), base_url="http://localhost") as client:
+        created = client.post(
+            "/api/workspaces", json={"title": "Full workspace", "source_text": source}
+        )
+        route = f"/api/workspaces/{created.json()['id']}"
+        initial = client.post(f"{route}/analyze")
+        assert initial.status_code == 200
+        rejected = client.post(
+            f"{route}/requirements",
+            json={"start": len(source) - len(context), "end": len(source)},
+        )
+        assert rejected.status_code == 413
+        assert rejected.json()["code"] == "INPUT_TOO_LARGE"
+        state = client.get(route).json()
+        assert state["status"] == "ready"
+        assert state["plan"] == initial.json()["plan"]
+
+        invalid_answer = client.post(
+            f"{route}/answers",
+            json={
+                "answers": [{"question_id": "Q-9999", "text": "A nonexistent answer."}],
+            },
+        )
+        assert invalid_answer.status_code == 400
+        assert client.get(route).json()["status"] == "ready"
+
+        retry = client.post(f"{route}/analyze")
+        assert retry.status_code == 200
+        assert len(retry.json()["plan"]["requirements"]) == 100
+        assert retry.json()["plan_version"] == 2
+
+        assert client.delete(route).json() == {"deleted": True}
+        assert not list(tmp_path.iterdir())
