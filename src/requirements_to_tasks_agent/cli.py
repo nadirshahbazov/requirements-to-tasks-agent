@@ -52,6 +52,15 @@ def _write(path: Path, content: str, overwrite: bool) -> None:
         stream.write(content)
 
 
+def _write_stdout(content: str) -> None:
+    # Keep redirected output UTF-8 and preserve the export's line endings.
+    stream = getattr(sys.stdout, "buffer", None)
+    if stream is None:
+        sys.stdout.write(content)
+    else:
+        stream.write(content.encode("utf-8"))
+
+
 def _report(plan: Plan) -> None:
     mode = "Offline rules" if plan.mode == "demo" else "Live AI"
     unresolved = sum(question.state == "open" for question in plan.questions)
@@ -69,7 +78,7 @@ def _output(plan: Plan, path: Path | None, overwrite: bool, format: str = "json"
         _write(path, content, overwrite)
         print(path, file=sys.stderr)
     else:
-        sys.stdout.write(content)
+        _write_stdout(content)
 
 
 def _bundled(filename: str) -> bytes:
@@ -103,7 +112,7 @@ def _demo(args) -> None:
     for name, content in outputs.items():
         path = args.output_dir / name
         _write(path, content, args.overwrite)
-        print(path)
+        _write_stdout(f"{path}\n")
     _report(revised)
 
 
@@ -178,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.output:
                 _write(args.output, content, args.overwrite)
             else:
-                sys.stdout.write(content)
+                _write_stdout(content)
             return 1 if summary["failed"] else 0
         else:
             plan = _plan(args.plan)

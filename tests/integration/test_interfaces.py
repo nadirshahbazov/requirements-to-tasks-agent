@@ -1,6 +1,7 @@
 """Exercise real HTTP persistence and standalone CLI entry points."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -133,13 +134,14 @@ def test_expired_workspace_removes_runtime_data(tmp_path):
 
 
 def test_cli_file_commands_and_exit_codes(tmp_path):
-    def cli(*args):
+    def cli(*args, ioencoding=None):
         return subprocess.run(
             [sys.executable, "-m", "requirements_to_tasks_agent.cli", *(str(arg) for arg in args)],
             cwd=tmp_path,
             capture_output=True,
             check=False,
-            text=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": ioencoding} if ioencoding else None,
         )
 
     v1 = EXAMPLES / "invoice_approval_v1.md"
@@ -167,10 +169,15 @@ def test_cli_file_commands_and_exit_codes(tmp_path):
     )
     assert cli("revise", answered_path, "--source", v2, "--output", revised_path).returncode == 0
     assert cli("export", revised_path, "--format", "md", "--output", md_path).returncode == 0
-    assert "EUR 2,000" in md_path.read_text()
-    revised = json.loads(revised_path.read_text())
+    assert "EUR 2,000" in md_path.read_text(encoding="utf-8")
+    revised = json.loads(revised_path.read_text(encoding="utf-8"))
     assert revised["answer_applicability"][0]["disposition"] == "superseded"
-    assert json.loads(cli("export", revised_path).stdout)["source"]["revision_id"] == "rev-0002"
+    export = cli("export", revised_path, ioencoding="cp1252")
+    assert export.returncode == 0, export.stderr
+    exported_source = json.loads(export.stdout)["source"]
+    assert exported_source["revision_id"] == "rev-0002"
+    assert exported_source["text"] == revised["source"]["text"]
+    assert "📋" in exported_source["text"]
     demo = cli("demo")
     assert demo.returncode == 0
     assert "Offline rules | ready" in demo.stderr
