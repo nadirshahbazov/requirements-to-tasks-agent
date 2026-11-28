@@ -9,7 +9,7 @@ See [architecture](ARCHITECTURE.md) for the validation boundaries and
 
 Start the local server and open its printed URL on the same computer. The
 built-in invoice example runs with Offline rules and needs no API key.
-[Quick start offline](../README.md#quick-start-offline)
+[Quick start offline](GETTING_STARTED.md#quick-start-offline)
 
 1. Select **Try example**, then click a numbered line reference to highlight its
    source. Show the approval threshold question and the provisional plan.
